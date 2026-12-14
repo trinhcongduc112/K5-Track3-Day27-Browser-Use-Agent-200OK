@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Mapping
 
+from harness.agent.dom_workflow import plan_from_dom
 from harness.runtime.memory_schema import normalize_dom_text
 from harness.runtime.types import RefItem, Snapshot, StepContext
 
@@ -90,6 +91,8 @@ def run_agent_step(
         if ref.get("ref") and ref.get("opacity", 1.0) >= 0.05
     ]
     action = _obvious_action(refs, ctx)
+    if action is None:
+        action = plan_from_dom(snapshot, refs, route, ctx)
     if action is not None:
         return action
 
