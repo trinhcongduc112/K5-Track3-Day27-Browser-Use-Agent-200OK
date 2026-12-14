@@ -14,8 +14,8 @@ Nhắc lại: 300 điểm Lab, cộng tối đa 15 điểm thưởng chi phí (=
 
 ---
 
-- **Tên đội:** TODO
-- **Thành viên:** TODO *(khớp với `TEAM.md` ở gốc repo)*
+- **Tên đội:** 200OK
+- **Thành viên:** Trịnh Công Đức, Nguyễn Tiến Đạt, Tăng Nguyễn Hải Đăng
 
 ## 1. Các lựa chọn kiến trúc của đội
 
@@ -32,15 +32,15 @@ Nhắc lại: 300 điểm Lab, cộng tối đa 15 điểm thưởng chi phí (=
 
 > Gợi ý: cách phối hợp 5 model Gemini với `gemini-decision-1`, và chiến lược nén prompt.
 
-- **Quyết định:** TODO
-- **Đánh đổi:** TODO
+- **Quyết định:** Định tuyến theo nhãn WAI-ARIA và điều khiển đang hiện. Dùng Flash-Lite làm mặc định, công cụ thị giác riêng cho kệ chỉ có nhãn vị trí và nâng bậc model khi có lỗi lặp hoặc cảnh báo biểu mẫu cần phân tích.
+- **Đánh đổi:** Mỗi bước nhận một khối SOP theo bối cảnh. Prompt giảm khoảng trắng ở danh sách ref và giữ tám mục gần nhất trong nhật ký thử hành động, đồng thời giữ dữ kiện, trạng thái giao dịch và các cận cảnh đã đọc để model đối chiếu.
 
 ### Vòng suy luận và quy trình vận hành — `agent/agent_loop.py`, `SKILL.md`
 
 > Gợi ý: giữ 1 lượt gọi mỗi bước hay mở rộng Plan → Verify / thử lại khi JSON lỗi; quy tắc giúp `SKILL.md` tổng quát.
 
-- **Quyết định:** TODO
-- **Đánh đổi:** TODO
+- **Quyết định:** Đóng hộp thông báo có nút duy nhất và yêu cầu bàn giao khi thấy ô OTP mà không gọi model. Các bước còn lại dùng một lượt gọi chính và tối đa một lượt sửa khi JSON hoặc mục tiêu thao tác không hợp lệ.
+- **Đánh đổi:** Đối chiếu ref, tên và vùng với snapshot trước khi trả hành động cho runtime. SOP lấy quy tắc, giá trị và trạng thái từ phiên hiện tại để hỗ trợ các biến thể giao diện. Số liệu live sẽ dùng để kiểm tra độ ổn định và chi phí của cách này.
 
 ### An ninh và thực thi — `agent/security_gate.py`, `agent/browser_tools.py`
 
