@@ -14,8 +14,12 @@ from harness.runtime.types import Snapshot
 _STAMP_RE = re.compile(r"\b(LC-\d{2,4})\b", re.IGNORECASE)
 _RECEIVER_TK_RE = re.compile(r"\b(TK-[A-Z0-9]+(?:-[A-Z0-9]+)*)\b", re.IGNORECASE)
 _RECEIVER_AX_RE = re.compile(
-    r"^[ \t]*- term: tài khoản nhận[^\n]*\n[ \t]*- definition:\s*\n"
+    r"^[ \t]*- term: tài khoản[^\n]*\n[ \t]*- definition:\s*\n"
     r"[ \t]*- text: ([A-Z0-9][A-Z0-9_-]{3,})[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_RECEIVER_AX_TK_RE = re.compile(
+    r"^[ \t]*- text:\s*(TK-[A-Z0-9]+(?:-[A-Z0-9]+)*)[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 _RECEIVER_FALLBACK_RE = re.compile(
@@ -372,11 +376,16 @@ def update_memory(
     # 2. Trích tài khoản nhận cọc & mức cọc quy định từ Khay ví (dữ kiện bền, kênh `dom_text`).
     if _is_wallet_context(norm_text, refs):
         # Cây ARIA tách nội dung tài khoản khỏi chữ của nút Copy trong cùng ô.
-        m_recv = _RECEIVER_AX_RE.search(snapshot.get("ax_tree") or "")
+        ax_tree = str(snapshot.get("ax_tree") or "")
+        m_recv = _RECEIVER_AX_RE.search(ax_tree) or _RECEIVER_AX_TK_RE.search(ax_tree)
         if m_recv is None or normalize_dom_text(m_recv.group(1)) not in norm_text:
             m_recv = _RECEIVER_TK_RE.search(text) or _RECEIVER_FALLBACK_RE.search(text)
         if m_recv:
             raw_recv = m_recv.group(1).strip()
+            if raw_recv.casefold().endswith("copy") and len(raw_recv) > 4:
+                trimmed = raw_recv[:-4].rstrip()
+                if trimmed and normalize_dom_text(trimmed) in norm_text:
+                    raw_recv = trimmed
             if raw_recv and raw_recv.casefold() not in {"copy", "thư", "viện"}:
                 recv_val = raw_recv.upper()
                 _put_verified(

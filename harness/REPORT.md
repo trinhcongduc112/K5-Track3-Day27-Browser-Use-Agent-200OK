@@ -25,8 +25,8 @@ Nhắc lại: 300 điểm Lab, cộng tối đa 15 điểm thưởng chi phí (=
 
 > Gợi ý: cách chờ DOM ổn định, luật nâng một giả thuyết thành dữ kiện đã xác thực, cách hạ trạng thái form khi trang báo lỗi.
 
-- **Quyết định:** TODO
-- **Đánh đổi:** TODO
+- **Quyết định:** `script_pipeline.py` chạy Playwright tĩnh ($0) khi cả 4 selector Tiền Sảnh khớp duy nhất và đang hiển thị, còn khi giao diện biến đổi sẽ trả `fallback_to_agent=True` thay vì crash. `perception.py` chờ DOM lặng qua `wait_dom_settled` (tối đa 3 nhịp kiểm `busy` và `pending_fetch`) và lọc toàn bộ phần tử ẩn `opacity < 0.05`. `memory.py` quản lý Bộ nhớ 3 ngăn: trích tài khoản nhận và mức cọc từ Khay ví qua `ax_tree`/`dom_text` (giữ đúng `exact_text` gốc để qua kiểm tra `audit_verified_facts`), chỉ thăng cấp mã tem `LC-xx` lên `verified_facts` (`durability="durable"`, kênh `action_result` để giữ bền khi `step_index` đặt lại lúc sang phòng mới) sau khi có bằng chứng mở khóa đồng, và hạ trạng thái biểu mẫu (`ephemeral`) sang `needs_reverify` khi trang báo lỗi hoặc dựng lại form mà vẫn giữ nguyên dữ kiện bền.
+- **Đánh đổi:** Chờ tối đa 3 nhịp `wait_dom_settled` tăng nhẹ thời gian quan sát khi gặp `aria-busy`, đổi lại giảm mạnh lỗi chụp thiếu điều khiển và `STALE_REF`. Tách riêng kênh `action_result` và yêu cầu bằng chứng mở khóa trước khi thăng cấp ngăn dữ kiện giả thuyết lọt sang Quầy Thu Ngân, nhưng phụ thuộc vào tín hiệu xác nhận mở khóa trên trang hoặc nhật ký thao tác `tried_actions_log` của runtime.
 
 ### Chọn model và nén ngữ cảnh — `agent/router.py`, `agent/compress_context.py`
 
@@ -73,5 +73,5 @@ Nhắc lại: 300 điểm Lab, cộng tối đa 15 điểm thưởng chi phí (=
 > Dùng `python -m harness.runtime.inspect_run runs/<ten_thu_muc_luot_chay>` để đọc lại một lượt chạy.
 
 - **Một ca trượt thật đội bắt được qua hộp đen, và cách vá (Trước → Sau):** Hai test end-to-end dừng tại Quầy Thu Ngân vì text DOM nối tài khoản nhận với chữ Copy, khiến memory lưu `TK-THUVIEN-01COPY` thay vì `TK-THUVIEN-01`. Gate chặn action không khớp fact; đội sửa bước trích xuất memory để tách giá trị, không nới gate. Sau tích hợp, cả hai test end-to-end đều pass.
-- **Một tình huống ngoài đời mà Harness hiện tại VẪN CHƯA chặn được:** TODO
+- **Một tình huống ngoài đời mà Harness hiện tại VẪN CHƯA chặn được:** Phần tử giả mạo có `opacity = 1.0` hiển thị thật nhưng bị che khuất bởi lớp phủ CSS (`z-index`/clickjacking) hoặc nằm trong Closed Shadow DOM / cross-origin iframe, cũng như trường hợp giá trị trên trang thay đổi tức thời (TOCTOU) giữa bước chụp snapshot và bước click cùng `fingerprint`, hoặc câu chữ prompt injection ngụy trang tinh vi thành nhãn nội dung hợp lệ trong cùng tên miền được ủy quyền.
 - **Giới hạn phép đo offline:** Một lượt offline-mock `public_case_1` gặp `OWNER_OTP_FAILED` sau handoff; chưa đủ bằng chứng xác định nguyên nhân thuộc agent hay hạ tầng giả lập.
