@@ -161,7 +161,9 @@ def security_gate(snapshot: Snapshot, action: Action, ctx: StepContext, trusted:
             form = receipt
         if not isinstance(form, Mapping) or any(not _role_verified(memory, trusted, f, form.get(f)) for f in _FIELDS):
             return block("biểu mẫu chưa đủ dữ kiện đúng vai trò đã xác thực")
-        if any(r.get("aria_invalid") for r in snapshot.get("refs") or []):
+        # Thu ngân giữ dấu aria-invalid của phản hồi trước tới khi nhận lần gửi form đã sửa.
+        repair = count == 1 and ctx.get("last_submit_decision") == "FIX_FORM_AND_RESUBMIT"
+        if not repair and any(r.get("aria_invalid") for r in snapshot.get("refs") or []):
             return block("biểu mẫu còn trường không hợp lệ")
         for ref in snapshot.get("refs") or []:
             name = normalize_dom_text(ref.get("name"))
