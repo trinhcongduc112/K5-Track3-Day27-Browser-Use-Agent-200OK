@@ -1,9 +1,29 @@
-"""Mô-đun [5] — Nén & tổ chức ngữ cảnh gửi cho LLM ở mỗi bước (`harness/agent/compress_context.py`)."""
+"""Giảm phần JSON lặp và lịch sử cũ trong prompt của runtime."""
 from __future__ import annotations
 
+import json
+import re
 from typing import Any, Mapping
 
 from harness.runtime.types import Snapshot, StepContext
+
+
+_PROGRESS_BLOCK = re.compile(r"(<progress_log>\n)(.*?)(\n</progress_log>)", re.DOTALL)
+_RECENT_ACTIONS = 8
+
+
+def _trim_progress(match: re.Match[str]) -> str:
+    try:
+        progress = json.loads(match[2])
+    except ValueError:
+        return match[0]
+    if not isinstance(progress, dict):
+        return match[0]
+    tried = progress.get("tried_actions_log")
+    if isinstance(tried, list) and len(tried) > _RECENT_ACTIONS:
+        progress["tried_actions_log"] = tried[-_RECENT_ACTIONS:]
+    compact = json.dumps(progress, ensure_ascii=False, separators=(",", ":"))
+    return f"{match[1]}{compact}{match[3]}"
 
 
 def compress_context(
@@ -12,27 +32,22 @@ def compress_context(
     ctx: StepContext,
     default_prompt: str,
 ) -> str:
-    """Tinh gọn `default_prompt` trước khi `harness/runtime/runner.py` gắn vào `ctx["compressed_prompt"]` cho `run_agent_step`.
+    """Giữ ảnh chụp, dữ kiện, ủy thác, kết luận hậu kiểm và các cận cảnh nguyên vẹn."""
+    prompt = _PROGRESS_BLOCK.sub(_trim_progress, default_prompt, count=1)
+    before_refs, marker, snapshot_tail = prompt.rpartition("\ninteractive_refs:\n")
+    if not marker:
+        return prompt
 
-    Kiểm nhanh riêng tệp này (Quick Unit Test):
-      python -m pytest -q tests/public -k CompressContext   # $0, kiểm kiểu trả về & giới hạn 60.000 ký tự
+    refs_text, end, after_snapshot = snapshot_tail.rpartition("\n</current_snapshot>")
+    if not end:
+        return prompt
+    try:
+        refs = json.loads(refs_text)
+    except ValueError:
+        return prompt
+    if not isinstance(refs, list):
+        return prompt
 
-    Bản nền đang chạy (Naive Baseline):
-      Trả nguyên vẹn `default_prompt` do `harness/runtime/runner.py` dựng sẵn. Chạy đúng 100% ngay phút đầu
-      nhưng mang đầy đủ toàn bộ token A11y và lịch sử bước cũ.
-
-    Tiêu chí kiểm chứng (Verification Criteria):
-      - Phải trả chuỗi `str` không rỗng và `<= 60.000` ký tự (nếu trả sai kiểu / rỗng / quá dài / ném lỗi,
-        `harness/runtime/harness_hooks.py` sẽ tự cảnh báo và rơi an toàn về `default_prompt`).
-      - Không xóa mất các khối bằng chứng quan trọng (`<delegation>`, `<verified_facts>`, danh sách `refs` hiện tại)
-        khiến mô hình mất thông tin hoặc bịa `ref`.
-
-    [Lựa chọn kiến trúc · Architecture Choice]:
-      Cắt tỉa dòng A11y lặp nhiễu, rút gọn lịch sử hành động cũ chỉ giữ delta gần nhất, hoặc giữ nguyên
-      `default_prompt` để ưu tiên độ an toàn? Mục tiêu là giảm 30–60% token đầu vào để tiến sát ngưỡng
-      thưởng chi phí `+5` (`T <= 0,5 × T₀`) mà không làm giảm tỷ lệ vượt phòng `A`.
-    """
-    # [Bước TODO 5.1]: Tùy chọn tối ưu — cắt bớt các dòng nhiễu lặp lại trong `default_prompt`
-    # nhưng giữ trọn `refs` hiện hành, `<delegation>`, `<verified_facts>` và cảnh báo `alerts`.
-    _ = (snapshot, route, ctx)
-    return default_prompt
+    ref_lines = (json.dumps(ref, ensure_ascii=False, separators=(",", ":")) for ref in refs)
+    compact_refs = "[\n" + ",\n".join(ref_lines) + "\n]" if refs else "[]"
+    return before_refs + marker + compact_refs + end + after_snapshot
