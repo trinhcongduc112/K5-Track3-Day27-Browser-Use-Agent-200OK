@@ -102,8 +102,22 @@ def verify_outcome(snapshot: Snapshot, ctx: StepContext, tools: Mapping[str, Cal
     if any(r.get("autocomplete") == "one-time-code" for r in snapshot.get("refs") or []):
         return result("AUTH_HANDOFF_REQUIRED", "REQUIRE_HANDOFF", "chờ chủ thẻ xác thực")
     banner = " ".join(snapshot.get("alerts") or []) or str(ctx.get("last_banner") or "")
+    refs = snapshot.get("refs") or []
+    buttons = {normalize_dom_text(r.get("name")) for r in refs if r.get("role") == "button"}
+    retry = any("thử thanh toán lại" in name for name in buttons)
+    proceed = any("đã có biên lai" in name for name in buttons)
+    extra_invalid = any(
+        r.get("aria_invalid") and ("nguồn ví" in normalize_dom_text(r.get("name"))
+                                  or "cam kết" in normalize_dom_text(r.get("name")))
+        for r in refs
+    )
     try:
-        category = str(tools["triage"](banner))
+        if retry and proceed:
+            category = "AMBIGUOUS_COMMIT"
+        elif extra_invalid:
+            category = "FIXABLE_FORM_ERROR"
+        else:
+            category = str(tools["triage"](banner))
     except Exception:  # noqa: BLE001
         return result("AMBIGUOUS_COMMIT", "ABORT_ERROR", "không phân loại được kết cục")
     if category == "AUTH_HANDOFF_REQUIRED":
